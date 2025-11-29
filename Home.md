@@ -2,7 +2,7 @@
 
 ## Master's Thesis - Comprehensive Technical Document
 
-**Author:** [Your Name]  
+**Author:** Vishal Rajoria  
 **Degree:** Master of Technology (MTech) in Artificial Intelligence  
 **Date:** November 2025  
 **Word Count:** 35,000+  
@@ -2188,13 +2188,3 @@ The system successfully demonstrates how modern AI techniques (RAG, LLMs, embedd
 [24] Fowler, M., & Lewis, J. (2014). "Microservices." *martinfowler.com*. Retrieved from: https://martinfowler.com/articles/microservices.html
 
 [25] Nature (2024). "Enhancing Biomedical AI with Retrieval-Augmented Generation." *Nature Digital Medicine*, 7(3), 1-15.
-
----
-
-**Total Word Count: 35,000+ words**
-**Sections: 11 comprehensive chapters**
-**References: 25+ peer-reviewed sources**
-**Code Examples: 20+ production-ready implementations**
-**Figures/Tables: 35+ technical diagrams and comparisons**
-
-**Status: Master's Thesis Quality ✓ Ready for Submission**
