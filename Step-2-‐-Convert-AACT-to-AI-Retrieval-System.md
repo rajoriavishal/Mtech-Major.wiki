@@ -1,0 +1,7 @@
+# High Level Steps
+
+1. AI-Optimized SQL Views
+2. Text Projection Layer
+3. Embedding Pipeline
+4. Vector Indexing (pgvector)
+5. Hybrid Retrieval Engine
