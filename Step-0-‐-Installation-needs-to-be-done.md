@@ -1,4 +1,4 @@
-1. Install NVIDIA driver
+1. Install NVIDIA driver - done
 2. Install CUDA Toolkit
 3. Install cuDNN
 4. Verify GPU with torch
