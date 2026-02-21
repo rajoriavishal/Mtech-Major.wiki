@@ -1067,6 +1067,164 @@ Then we optimize for full-scale embedding.
 
 
 
+
+Good catch. Yes — stop it.
+
+That UPDATE is slow because:
+
+* 598k rows
+* JSONB rewrite per row
+* No index on section_type
+* Full table scan + join
+* HNSW index also getting touched
+
+That’s why it’s crawling.
+
+Press cancel.
+
+---
+
+# ✅ Better Approach (Correct Way)
+
+We do NOT mass-update after insertion.
+
+We insert metadata correctly at embedding time.
+
+But since embeddings are already inserted, we fix this efficiently.
+
+---
+
+# 🚀 FAST FIX (Create Temp Mapping Table + Update with Index)
+
+### Step 1 — Add Index on section_type
+
+```sql
+CREATE INDEX idx_ai_embeddings_section
+ON ai_embeddings (section_type);
+```
+
+Wait for it to finish.
+
+---
+
+### Step 2 — Create Small Metadata Lookup Table
+
+Instead of joining 600k rows repeatedly, create mapping once.
+
+```sql
+CREATE TEMP TABLE tmp_trial_metadata AS
+SELECT
+    nct_id,
+    jsonb_build_object(
+        'phase', phase,
+        'overall_status', overall_status,
+        'enrollment', enrollment,
+        'study_type', study_type
+    ) AS meta
+FROM ai_trial_index;
+```
+
+This table is only 71k rows.
+
+---
+
+### Step 3 — Update Using Indexed Join
+
+```sql
+UPDATE ai_embeddings e
+SET metadata = e.metadata || t.meta
+FROM tmp_trial_metadata t
+WHERE e.nct_id = t.nct_id
+AND e.section_type = 'endpoint';
+```
+
+This will be much faster.
+
+---
+
+# 🔥 Even Better (If Still Slow)
+
+If still heavy:
+
+Drop vector index temporarily:
+
+```sql
+DROP INDEX ai_embeddings_vector_idx;
+```
+
+Run update.
+
+Then recreate index.
+
+Because updating rows forces index rewrite.
+
+---
+
+# ⚡ What I Recommend Right Now
+
+1. Cancel running query
+2. Create section_type index
+3. Create temp metadata table
+4. Drop vector index
+5. Run UPDATE
+6. Recreate vector index
+
+This will finish dramatically faster.
+
+---
+
+# 🧠 Lesson
+
+Never run heavy UPDATE on vector table without planning.
+
+Vector index makes UPDATE expensive.
+
+---
+
+Do that and tell me how long it takes.
+
+We optimize properly from here.
+
+
+Run this:
+
+```sql
+CREATE INDEX ai_embeddings_vector_idx
+ON ai_embeddings
+USING hnsw (embedding vector_cosine_ops);
+```
+
+That recreates your HNSW vector index using cosine similarity.
+
+---
+
+If you want slightly better recall (recommended for large datasets), use this tuned version instead:
+
+```sql
+CREATE INDEX ai_embeddings_vector_idx
+ON ai_embeddings
+USING hnsw (embedding vector_cosine_ops)
+WITH (m = 16, ef_construction = 200);
+```
+
+Defaults are fine, but this gives better search quality at minor build-time cost.
+
+---
+
+After creation, confirm:
+
+```sql
+SELECT indexname
+FROM pg_indexes
+WHERE tablename = 'ai_embeddings';
+```
+
+You should see `ai_embeddings_vector_idx`.
+
+Let it finish building fully before running similarity queries.
+
+
+
 -----
 #Last Section
 Next Steps After above 5 steps completed
