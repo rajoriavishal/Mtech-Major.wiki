@@ -1225,6 +1225,71 @@ Let it finish building fully before running similarity queries.
 
 
 
+Its done. below are results
+"ai_embeddings_pkey"
+"ai_embeddings_metadata_idx"
+"idx_ai_embeddings_section"
+"ai_embeddings_vector_idx"
+
+What are next steps
+
+
+I execute Below Code
+
+from sentence_transformers import SentenceTransformer
+import psycopg2
+
+model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+
+query = "Primary endpoint overall survival at 24 months in Phase 3 lung cancer trial"
+vector = model.encode([query], normalize_embeddings=True)[0].tolist()
+
+conn = psycopg2.connect(
+    dbname="aact",
+    user="postgres",
+    password="admin",
+    host="localhost",
+    port="5432"
+)
+
+cursor = conn.cursor()
+
+sql = """
+SELECT nct_id, source_id, metadata
+FROM ai_embeddings
+WHERE section_type = 'endpoint'
+ORDER BY embedding <-> %s::vector
+LIMIT 10;
+"""
+
+cursor.execute(sql, (vector,))
+results = cursor.fetchall()
+
+for r in results:
+    print(r)
+
+and got below results
+BertModel LOAD REPORT from: BAAI/bge-small-en-v1.5
+Key                     | Status     |  | 
+------------------------+------------+--+-
+embeddings.position_ids | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED	:can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+('NCT02407171', '187026395', {'phase': 'PHASE1/PHASE2', 'enrollment': 61, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+('NCT00329719', '186723101', {'phase': 'PHASE1/PHASE2', 'enrollment': 115, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+('NCT00553150', '186663021', {'phase': 'PHASE1/PHASE2', 'enrollment': 122, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+('NCT02395016', '186623886', {'phase': 'PHASE3', 'enrollment': 90, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+('NCT00351039', '187013881', {'phase': 'PHASE1/PHASE2', 'enrollment': 8, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'TERMINATED'})
+('NCT00378573', '187052195', {'phase': 'PHASE2', 'enrollment': 17, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'TERMINATED'})
+('NCT00960297', '187009248', {'phase': 'PHASE2', 'enrollment': 4, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'TERMINATED'})
+('NCT00826540', '186700341', {'phase': 'PHASE2', 'enrollment': 83, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+('NCT03347838', '187032410', {'phase': 'PHASE2', 'enrollment': 19, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'ACTIVE_NOT_RECRUITING'})
+('NCT00942825', '186578504', {'phase': 'PHASE2', 'enrollment': 195, 'study_type': 'INTERVENTIONAL', 'outcome_type': 'PRIMARY', 'section_type': 'endpoint', 'overall_status': 'COMPLETED'})
+
+
+
+
 -----
 #Last Section
 Next Steps After above 5 steps completed
