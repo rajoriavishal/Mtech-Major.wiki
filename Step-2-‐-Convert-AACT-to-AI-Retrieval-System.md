@@ -541,6 +541,224 @@ Has already been run successfully?
 
 If yes, we move into embedding architecture.
 
+Perfect. This is clean engineering.
+
+You now have a properly staged **AI semantic layer** over AACT.
+No join explosions. No noise. No irrelevant trials.
+
+This is exactly how a serious RAG foundation should look.
+
+---
+
+# ✅ Where You Are Now (Architectural View)
+
+You have:
+
+### Structured Filter Backbone
+
+* `ai_trial_index` → 71,784 high-signal trials
+
+### Section-Specific Semantic Blocks
+
+* 598k endpoint blocks
+* 71k eligibility blocks
+* 71k narrative blocks
+* 71k design blocks
+* 71k results intelligence blocks
+
+This is excellent.
+
+Now we move to the most important transition:
+
+---
+
+# 🚀 PHASE 2 — STEP 2C
+
+## Build the Embedding + pgvector Layer
+
+This is where your system becomes an actual RAG engine.
+
+---
+
+# 🔷 Step 2C.1 — Confirm pgvector Installed
+
+Run:
+
+```sql
+SELECT * FROM pg_extension WHERE extname = 'vector';
+```
+
+If not installed:
+
+```sql
+CREATE EXTENSION vector;
+```
+
+Confirm before proceeding.
+
+---
+
+# 🔷 Step 2C.2 — Decide Embedding Model Dimension
+
+We will use a local embedding model.
+
+Recommended:
+
+* `BAAI/bge-small-en-v1.5`
+* Dimension: 384
+
+Why:
+
+* Lightweight
+* Fast on CPU
+* Sufficient quality
+* Good tradeoff for laptop
+
+If you want stronger embeddings later, we can move to 768-dim.
+
+For now, use 384.
+
+Confirm you're okay with 384-dimension embeddings.
+
+---
+
+# 🔷 Step 2C.3 — Create Embedding Table
+
+We do NOT mix sections in one messy table without type.
+
+Create this:
+
+```sql
+CREATE TABLE ai_embeddings (
+    id BIGSERIAL PRIMARY KEY,
+    nct_id TEXT NOT NULL,
+    section_type TEXT NOT NULL,
+    source_id TEXT,
+    embedding vector(384),
+    metadata JSONB,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+Explanation:
+
+* `section_type`: endpoint | eligibility | narrative | design | results
+* `source_id`: outcome_id (for endpoints), NULL otherwise
+* `metadata`: filtering fields
+* `embedding`: pgvector column
+
+Run that.
+
+---
+
+# 🔷 Step 2C.4 — Add Indexes
+
+Vector index:
+
+```sql
+CREATE INDEX ai_embeddings_vector_idx
+ON ai_embeddings
+USING hnsw (embedding vector_cosine_ops);
+```
+
+Metadata filter index:
+
+```sql
+CREATE INDEX ai_embeddings_metadata_idx
+ON ai_embeddings
+USING GIN (metadata);
+```
+
+---
+
+# 🔷 Step 2C.5 — Define Metadata Model
+
+Metadata must include:
+
+* phase
+* study_type
+* overall_status
+* enrollment
+* section_type
+* has_results
+
+Example JSON:
+
+```json
+{
+  "phase": "Phase 3",
+  "study_type": "INTERVENTIONAL",
+  "overall_status": "COMPLETED",
+  "enrollment": 450,
+  "has_results": true
+}
+```
+
+This allows hybrid retrieval.
+
+---
+
+# 🔥 Critical Design Rule
+
+We do NOT embed everything at once.
+
+We embed in batches by section type.
+
+Order of embedding:
+
+1. Endpoint blocks (highest value for protocol logic)
+2. Eligibility blocks
+3. Design blocks
+4. Narrative blocks
+5. Results blocks
+
+---
+
+# 🧠 Why Endpoints First?
+
+Because:
+
+* Endpoint structure defines statistical plan
+* Eligibility depends on endpoints
+* Study design depends on endpoints
+
+Endpoint intelligence is the heart of protocol reasoning.
+
+---
+
+# 🚀 After Embedding Layer Is Created
+
+Next phase:
+
+Build Python embedding pipeline:
+
+```
+Fetch batch →
+Construct semantic text →
+Generate embedding →
+Insert into ai_embeddings
+```
+
+We will write that carefully to avoid RAM overload.
+
+---
+
+# 📌 Before Moving On
+
+Confirm:
+
+1️⃣ pgvector extension exists
+2️⃣ You are okay with 384-dimension embeddings
+3️⃣ `ai_embeddings` table created successfully
+
+Once confirmed, we move to:
+
+**STEP 2D — Build Python Embedding Pipeline (Batch + Scalable)**
+
+This is where the RAG engine actually comes alive.
+
+
+
 
 -----
 #Last Section
