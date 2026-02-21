@@ -757,6 +757,313 @@ Once confirmed, we move to:
 
 This is where the RAG engine actually comes alive.
 
+## Step 1 — Activate Correct Environment
+
+Open PowerShell and run:
+
+```bash
+cd C:\Users\rajor
+ctai_env\Scripts\activate
+```
+
+Confirm:
+
+```bash
+python --version
+```
+
+Must show:
+
+```
+Python 3.10.x
+```
+
+---
+
+## Step 2 — Install Required Packages Inside ctai_env
+
+Run:
+
+```bash
+pip install psycopg2-binary
+pip install sentence-transformers
+pip install tqdm
+```
+
+Do NOT install outside the venv.
+
+---
+
+Perfect. This is a major milestone.
+
+You now have:
+
+* ✅ Clean high-signal trial subset (71k)
+* ✅ Section-level semantic blocks
+* ✅ pgvector installed
+* ✅ HNSW index ready
+* ✅ Metadata index ready
+* ✅ ai_embeddings table created
+
+You officially have the skeleton of a serious RAG system.
+
+Now we move to the part that turns this into intelligence:
+
+---
+
+# 🚀 PHASE 2 — STEP 2D
+
+## Build the Embedding Pipeline (Scalable + Safe for Laptop)
+
+This step must be engineered carefully.
+
+You have:
+
+* 598,726 endpoint blocks
+* 71,784 eligibility blocks
+* etc.
+
+We CANNOT:
+
+* Load everything into memory
+* Embed everything in one shot
+* Insert row by row inefficiently
+
+We must batch properly.
+
+---
+
+# 🔷 STEP 2D.1 — Install Embedding Model
+
+Inside your Python venv:
+
+```bash
+pip install sentence-transformers
+```
+
+We will use:
+
+```
+BAAI/bge-small-en-v1.5
+```
+
+It outputs 384-dim vectors.
+
+Test in Python:
+
+```python
+from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+
+print(model.get_sentence_embedding_dimension())
+```
+
+You must see:
+
+```
+384
+```
+
+Confirm before proceeding.
+
+---
+
+# 🔷 STEP 2D.2 — Build Embedding Script (Endpoint First)
+
+Create new file:
+
+```
+embedding_pipeline.py
+```
+
+Put this:
+
+```python
+import psycopg2
+import json
+from sentence_transformers import SentenceTransformer
+from tqdm import tqdm
+
+# DB connection
+conn = psycopg2.connect(
+    dbname="your_db",
+    user="your_user",
+    password="your_password",
+    host="localhost",
+    port="5432"
+)
+conn.autocommit = True
+cursor = conn.cursor()
+
+# Load embedding model
+model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+
+BATCH_SIZE = 500
+
+def fetch_endpoint_batch(offset):
+    query = f"""
+        SELECT nct_id, outcome_id, outcome_type, title, description, time_frame
+        FROM ai_endpoint_blocks
+        ORDER BY outcome_id
+        LIMIT {BATCH_SIZE}
+        OFFSET {offset};
+    """
+    cursor.execute(query)
+    return cursor.fetchall()
+
+def insert_embeddings(rows, embeddings):
+    insert_query = """
+        INSERT INTO ai_embeddings (nct_id, section_type, source_id, embedding, metadata)
+        VALUES (%s, %s, %s, %s, %s);
+    """
+
+    for row, vector in zip(rows, embeddings):
+        nct_id, outcome_id, outcome_type, title, description, time_frame = row
+
+        metadata = {
+            "section_type": "endpoint",
+            "outcome_type": outcome_type
+        }
+
+        cursor.execute(
+            insert_query,
+            (
+                nct_id,
+                "endpoint",
+                str(outcome_id),
+                vector.tolist(),
+                json.dumps(metadata)
+            )
+        )
+
+def embed_endpoints():
+    offset = 0
+
+    while True:
+        rows = fetch_endpoint_batch(offset)
+
+        if not rows:
+            break
+
+        texts = []
+        for row in rows:
+            _, _, outcome_type, title, description, time_frame = row
+            text = f"""
+            Outcome Type: {outcome_type}
+            Title: {title}
+            Description: {description}
+            Time Frame: {time_frame}
+            """
+            texts.append(text)
+
+        embeddings = model.encode(texts, normalize_embeddings=True)
+
+        insert_embeddings(rows, embeddings)
+
+        offset += BATCH_SIZE
+        print(f"Processed {offset} endpoint rows")
+
+if __name__ == "__main__":
+    embed_endpoints()
+```
+
+---
+
+# 🔥 Important Notes
+
+1. Replace DB credentials
+2. Start with small batch (500)
+3. Monitor RAM
+4. Let it run
+
+This will take time (several hours for 600k rows)
+
+That is normal.
+
+---
+
+# ⚠ Performance Warning
+
+Right now this inserts row-by-row.
+
+That is slow but safe.
+
+After first test batch works, we will upgrade to bulk COPY for speed.
+
+First priority = correctness.
+
+---
+
+# 🔷 STEP 2D.3 — Run on Small Subset First
+
+Before full 600k rows:
+
+Modify fetch query temporarily:
+
+```sql
+LIMIT 2000
+```
+
+Test 2000 rows.
+
+Confirm:
+
+```sql
+SELECT COUNT(*) FROM ai_embeddings;
+```
+
+You should see 2000.
+
+Once confirmed stable → remove limit and run full embedding.
+
+---
+
+# 🚀 After Endpoint Embeddings Complete
+
+We repeat same pattern for:
+
+* eligibility
+* design
+* narrative
+* results
+
+Each as separate section_type.
+
+---
+
+# 🧠 What This Unlocks
+
+After endpoints are embedded:
+
+You can already test:
+
+```sql
+SELECT nct_id, source_id
+FROM ai_embeddings
+WHERE section_type = 'endpoint'
+ORDER BY embedding <-> '[vector_here]'
+LIMIT 10;
+```
+
+That is your first semantic retrieval.
+
+---
+
+# 🎯 Your Immediate Task
+
+1. Install sentence-transformers
+2. Confirm embedding dimension = 384
+3. Create embedding_pipeline.py
+4. Test embedding 2000 endpoint rows
+5. Confirm insertion count
+
+Once done, report:
+
+* Embedding dimension
+* Rows inserted successfully
+
+Then we optimize for full-scale embedding.
 
 
 
